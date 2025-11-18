@@ -2,7 +2,7 @@ Keep your task management simple and focused on what you're actually working on:
 
 ```markdown
 **Purpose**: Track current work and immediate priorities
-**Last Updated**: 2025-11-17
+**Last Updated**: 2025-11-18
 
 ## Task Management Guidelines
 
@@ -55,6 +55,21 @@ Include relevant context in brackets to help with future AI-assisted coding:
 - _None at the moment – SAP connectivity unlocked via direct SQL access._
 
 ## Recently Completed
+
+- `[done] P0: Prevent SAP sync from inserting zero-value journal lines [app/Services/JournalEntryImportService.php, app/Http/Controllers/Accounting/SapSyncController.php] (completed: 2025-11-18)`
+  - Added guard to log + skip SAP rows where both debit and credit equal zero
+  - Ensured fc amounts persist via cached data while respecting MySQL check constraints
+  - Retested SAP sync (Today range) → imported 102 transactions / 239 lines under Batch #1
+
+- `[done] P1: Ensure Excel journal importer keeps header row so first transaction lines aren’t dropped [app/Imports/JournalEntriesImport.php] (completed: 2025-11-18)`
+  - Updated importer to start at row 1 (header) so data rows aren’t misidentified as headings
+  - Verified `tests/je_daily07112025.xlsx` now imports fully (2,417 entries, Batch #3)
+  - Zero-value SAP housekeeping rows are skipped with warnings, preserving downstream integrity
+
+- `[done] P0: Normalise journal entry migration ordering for fresh installs [database/migrations/2025_11_14_014024_create_journal_entries_table.php, database/migrations/2025_11_14_014032_create_journal_entry_lines_table.php, database/migrations/2025_11_14_014037_enhance_journal_entries_table.php] (completed: 2025-11-18)`
+  - Renamed create migrations so they execute before historic alter files
+  - Removed duplicate indexes from the base journal_entries migration
+  - Validated the full chain with `php artisan migrate:fresh` on MySQL
 
 - `[done] P0: Implement accounting module database schema [database/migrations, app/Models] (completed: 2025-01-21)`
   - Created accounts table with hierarchical structure

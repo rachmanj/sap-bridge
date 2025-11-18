@@ -22,15 +22,15 @@ class RolePermissionSeeder extends Seeder
             'manage roles',
             'manage permissions',
             'sap-sync',
-        ])->map(fn (string $name) => [
+        ])->map(fn(string $name) => [
             'name' => $name,
             'guard_name' => config('permission.defaults.guard', 'web'),
         ]);
 
-        $permissions->each(fn (array $attributes) => Permission::firstOrCreate($attributes));
+        $permissions->each(fn(array $attributes) => Permission::firstOrCreate($attributes));
 
         $superAdmin = Role::firstOrCreate(
-            ['name' => 'super-admin', 'guard_name' => config('permission.defaults.guard', 'web')]
+            ['name' => 'superadmin', 'guard_name' => config('permission.defaults.guard', 'web')]
         );
 
         $admin = Role::firstOrCreate(

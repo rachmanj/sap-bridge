@@ -66,9 +66,13 @@
                     </thead>
                     <tbody>
                         @forelse($data['accounts'] as $account)
+                            @php
+                                $indentLevel = max(($account['level'] ?? 1) - 1, 0);
+                                $indent = str_repeat('&nbsp;&nbsp;&nbsp;&nbsp;', $indentLevel);
+                            @endphp
                             <tr>
                                 <td><strong>{{ $account['code'] }}</strong></td>
-                                <td>{{ str_repeat('&nbsp;&nbsp;', $account['level'] - 1) }}{{ $account['name'] }}</td>
+                                <td>{!! $indent !!}{{ $account['name'] }}</td>
                                 <td>
                                     <span class="badge badge-{{ 
                                         $account['account_type'] === 'ASSET' ? 'info' : 
@@ -135,9 +139,14 @@
             @endif
         </div>
     </div>
+
+    <!-- Back to Top Button -->
+    <button id="backToTopBtn" class="btn btn-primary btn-floating" title="Back to Top">
+        <i class="fas fa-arrow-up"></i>
+    </button>
 @endsection
 
-@push('styles')
+@push('css')
     <style>
         @media print {
             .card-header, .breadcrumb, .alert, .btn, .card-tools {
@@ -151,6 +160,75 @@
                 font-size: 12px;
             }
         }
+
+        /* Back to Top Button */
+        #backToTopBtn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+            background-color: #007bff;
+            color: #fff;
+        }
+
+        #backToTopBtn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        #backToTopBtn i {
+            font-size: 20px;
+        }
+
+        #backToTopBtn.show {
+            display: flex;
+        }
+
+        @media (max-width: 768px) {
+            #backToTopBtn {
+                bottom: 20px;
+                right: 20px;
+                width: 45px;
+                height: 45px;
+            }
+
+            #backToTopBtn i {
+                font-size: 18px;
+            }
+        }
     </style>
+@endpush
+
+@push('js')
+    <script>
+        $(function () {
+            const backToTopBtn = document.getElementById('backToTopBtn');
+
+            window.addEventListener('scroll', function() {
+                if (window.pageYOffset > 300) {
+                    backToTopBtn.classList.add('show');
+                } else {
+                    backToTopBtn.classList.remove('show');
+                }
+            });
+
+            backToTopBtn.addEventListener('click', function() {
+                window.scrollTo({
+                    top: 0,
+                    behavior: 'smooth'
+                });
+            });
+        });
+    </script>
 @endpush
 

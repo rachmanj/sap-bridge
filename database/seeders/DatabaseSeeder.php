@@ -18,13 +18,13 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(RolePermissionSeeder::class);
 
-        $superAdminRole = Role::where('name', 'super-admin')->first();
+        $superAdminRole = Role::where('name', 'superadmin')->first();
         $staffRole = Role::where('name', config('permission.defaults.role', 'staff'))->first();
 
         $adminUser = User::factory()->create([
             'name' => 'System Administrator',
-            'username' => 'admin',
-            'email' => 'admin@example.com',
+            'username' => 'superadmin',
+            'email' => 'oman@gmail.com',
         ]);
 
         if ($superAdminRole) {

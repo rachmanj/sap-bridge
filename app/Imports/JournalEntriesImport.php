@@ -23,7 +23,7 @@ class JournalEntriesImport implements ToCollection, WithStartRow
 
     public function startRow(): int
     {
-        return 2;
+        return 1;
     }
 
     public function collection(Collection $rows)

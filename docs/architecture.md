@@ -1,5 +1,5 @@
 **Purpose**: Technical reference for understanding system design and development patterns  
-**Last Updated**: 2025-01-21
+**Last Updated**: 2025-11-18
 
 # System Architecture
 
@@ -108,8 +108,9 @@ The accounting module provides comprehensive financial management capabilities i
 
 #### Journal Entries Tables
 - `journal_entries`: Transaction headers with validation fields
-  - `id`, `entry_date`, `posting_date`, `tx_num` (indexed), `doc_num` (indexed), `doc_type`, `description`, `status` (default: 'posted'), `sap_user`, `user_name`, `created_by_user_id`, `batch_number`, `total_debit`, `total_credit`, `sap_doc_entry`, `sap_obj_type`, timestamps
-  - Includes balance validation (`total_debit` == `total_credit`)
+  - `id`, `entry_date`, `posting_date`, `tx_num`, `doc_num`, `doc_type`, `description`, `status` (default: 'posted'), `sap_user`, `user_name`, `created_by_user_id`, `batch_number`, `total_debit`, `total_credit`, `sap_doc_entry`, `sap_obj_type`, timestamps
+  - Base migration `2025_11_14_014024_create_journal_entries_table` now runs before any enhancement/alter migrations, ensuring greenfield databases create the table before older incremental migrations execute.
+  - Secondary migration `2025_11_14_014037_enhance_journal_entries_table` layers on project metadata, totals, and all query-critical indexes (tx_num, doc_num, posting_date, entry_date, status, batch_number, posting_date+status composite).
 
 - `journal_entry_lines`: Transaction line items with dimensional attributes
   - `id`, `journal_entry_id`, `account_id`, `line_number`, `description`, `unit_no` (indexed), `project_code` (indexed), `department_name` (indexed), `debit_amount`, `credit_amount`, `fc_debit_amount`, `fc_credit_amount`, `fc_currency_code`, timestamps
@@ -167,6 +168,7 @@ erDiagram
 - Validates entry balances (debit == credit) before creation
 - Skips duplicate entries based on `tx_num` or `doc_num`
 - Groups rows by transaction and creates header + line items
+- Skips zero-value debit/credit lines (logs warnings) so MySQL `check_debit_credit_exclusive` constraint remains satisfied during SAP sync imports
 
 #### SapJournalSyncService
 - Executes `database/je_daily.sql` over the `sap_sql` SQL Server connection with bound date parameters.

@@ -155,9 +155,16 @@ class JournalEntryImportService
             $accountName = $this->getValue($lineRow, 'account_name', $lineHeader);
             $debit = $this->parseDecimal($this->getValue($lineRow, 'debit', $lineHeader));
             $credit = $this->parseDecimal($this->getValue($lineRow, 'credit', $lineHeader));
+            $fcDebit = $this->parseDecimal($this->getValue($lineRow, 'fc_debit', $lineHeader));
+            $fcCredit = $this->parseDecimal($this->getValue($lineRow, 'fc_credit', $lineHeader));
 
             if (empty($accountCode)) {
                 $this->errors[] = "Transaction {$txNum}, Row {$entryRow['row_number']}: Missing account code";
+                continue;
+            }
+
+            if ($debit === 0.0 && $credit === 0.0) {
+                $this->warnings[] = "Transaction {$txNum}, Row {$entryRow['row_number']}: Skipped zero-value line";
                 continue;
             }
 
@@ -168,6 +175,8 @@ class JournalEntryImportService
                 'row' => $entryRow,
                 'debit' => $debit,
                 'credit' => $credit,
+                'fc_debit' => $fcDebit,
+                'fc_credit' => $fcCredit,
             ];
         }
 
@@ -213,8 +222,8 @@ class JournalEntryImportService
             $accountName = $this->getValue($lineRow, 'account_name', $lineHeader);
             $debit = $lineData['debit'];
             $credit = $lineData['credit'];
-            $fcDebit = $this->parseDecimal($this->getValue($lineRow, 'fc_debit', $lineHeader));
-            $fcCredit = $this->parseDecimal($this->getValue($lineRow, 'fc_credit', $lineHeader));
+            $fcDebit = $lineData['fc_debit'];
+            $fcCredit = $lineData['fc_credit'];
             $unitNo = $this->getValue($lineRow, 'unit_no', $lineHeader);
             $department = $this->getValue($lineRow, 'department', $lineHeader);
             $lineDescription = $this->getValue($lineRow, 'remarks', $lineHeader) ?: $accountName;

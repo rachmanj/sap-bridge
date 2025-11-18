@@ -1,5 +1,5 @@
 **Purpose**: AI's persistent knowledge base for project context and learnings
-**Last Updated**: 2025-01-21
+**Last Updated**: 2025-11-18
 
 ## Memory Maintenance Guidelines
 
@@ -49,3 +49,21 @@
 - **Solution**: Added `sap_sql` connection, built `SapJournalSyncService` to execute `je_daily.sql`, surface preview summaries (line/tx counts, duplicates, totals), cache payloads, and created `SapSyncController` + AdminLTE UI with date presets, confirmation options, and batch rollback.
 - **Key Learning**: Reusing `JournalEntryImportService` for both Excel and SQL paths keeps validation/dedup logic centralized; caching preview payloads avoids re-querying SAP while still enforcing deliberate confirmation before persistence.
 - **Files**: `config/database.php`, `app/Services/SapJournalSyncService.php`, `app/Http/Controllers/Accounting/SapSyncController.php`, `resources/views/accounting/journal-entries/sap-sync.blade.php`, `database/migrations/2025_11_17_100000_add_sap_sync_permission.php`
+
+### [0005] Journal Entry Migration Ordering Fix (2025-11-18) ✅ COMPLETE
+- **Challenge**: Fresh database setups failed with `SQLSTATE[42S02]` because alter migrations for `journal_entries` ran before the recreated base table, and subsequent index additions double-defined keys.
+- **Solution**: Renamed the base create migrations to timestamps preceding their alter counterparts, removed duplicate index definitions from the base table, and validated the sequence with `php artisan migrate:fresh`.
+- **Key Learning**: When reintroducing foundational tables, ensure migration filenames place them chronologically ahead of legacy alters; otherwise greenfield installs will break even though existing environments continue to work.
+- **Files**: `database/migrations/2025_11_14_014024_create_journal_entries_table.php`, `database/migrations/2025_11_14_014032_create_journal_entry_lines_table.php`, `database/migrations/2025_11_14_014037_enhance_journal_entries_table.php`
+
+### [0006] SAP Sync Zero-Value Line Guard (2025-11-18) ✅ COMPLETE
+- **Challenge**: SAP journal sync confirmations failed with MySQL constraint `check_debit_credit_exclusive` because some SAP rows carried both debit and credit as zero, leading to inserts with no local currency value.
+- **Solution**: Updated `JournalEntryImportService` to detect and skip zero-value lines (logging warnings) while retaining foreign-currency metadata, then re-verified SAP sync successfully imported 102 transactions/239 lines (Batch #1).
+- **Key Learning**: SAP feeds occasionally emit housekeeping rows with zero local currency; the importer must guard against persisting them to satisfy downstream integrity constraints without blocking the overall batch.
+- **Files**: `app/Services/JournalEntryImportService.php`
+
+### [0007] Excel Journal Import Header Handling (2025-11-18) ✅ COMPLETE
+- **Challenge**: Excel-based journal imports silently discarded the first data row (causing “unbalanced entry” errors) because the importer skipped the header row, so the first transaction line was treated as metadata.
+- **Solution**: Adjusted `JournalEntriesImport` to start at row 1, ensuring the real header row is passed to `JournalEntryImportService` and no transaction lines are dropped; retested `tests/je_daily07112025.xlsx` successfully importing 2,417 entries (Batch #3).
+- **Key Learning**: When downstream services expect the header row, the Excel importer must include it; otherwise the first data record is lost and validation falsely fails.
+- **Files**: `app/Imports/JournalEntriesImport.php`

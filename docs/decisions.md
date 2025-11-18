@@ -1,5 +1,5 @@
 **Purpose**: Record technical decisions and rationale for future reference
-**Last Updated**: 2025-01-21
+**Last Updated**: 2025-11-18
 
 # Technical Decision Records
 
@@ -197,3 +197,30 @@ Decision: Direct SAP SQL Journal Sync with Preview & Batch Rollback - 2025-11-17
 - Added `sap-sync` permission/migration, sidebar menu entry, and documented architecture/decision context.
 
 **Review Date**: 2026-05-17 (evaluate need for scheduling, partial syncs, or auto-retry jobs).
+
+---
+
+Decision: Normalise Journal Entry Migration Ordering - 2025-11-18
+
+**Context**: Fresh installations failed during `2025_11_14_014030_add_user_name_to_journal_entries_table` because the base table no longer existed—the original create migration had been removed and later reintroduced with a newer timestamp than the alter migrations, causing `SQLSTATE[42S02]`.
+
+**Options Considered**:
+
+1. **Guard Alter Migrations**  
+   - ✅ Pros: Minimal file movements, simple `Schema::hasTable` checks  
+   - ❌ Cons: Skips column/index creation entirely on greenfield databases because the guards run before the table exists; results in incomplete schema.
+2. **Reorder Create Migrations Ahead of Alters**  
+   - ✅ Pros: Restores deterministic migration chain for fresh databases, preserves historical alter migrations for existing environments, keeps schema source of truth explicit  
+   - ❌ Cons: Requires renaming files (timestamp updates) and auditing downstream migrations for duplicate statements (indexes)
+
+**Decision**: Rename the new `journal_entries` and `journal_entry_lines` create migrations to timestamps immediately preceding their first alter counterparts (`2025_11_14_014024` and `2025_11_14_014032` respectively) and trim duplicate index definitions so later enhancement migrations own all secondary indexes.
+
+**Rationale**: Reordering ensures Laravel’s chronological migration runner always creates the base tables before any incremental modifications. Removing duplicate indexes from the base migration avoids MySQL “duplicate key name” errors once enhancements add the performance indexes. Existing environments remain unaffected because their migration history already includes the alter files.
+
+**Implementation**:  
+- Renamed `2025_11_18_152654_journal_entries.php` → `2025_11_14_014024_create_journal_entries_table.php`.  
+- Renamed `2025_11_18_152824_journal_entry_lines.php` → `2025_11_14_014032_create_journal_entry_lines_table.php`.  
+- Removed base index definitions from the create migration and reran `php artisan migrate:fresh` to validate the sequence.  
+- Updated architecture documentation to reflect the two-phase journal entry schema provisioning.
+
+**Review Date**: 2026-05-18 (confirm no new alter migrations depend on deprecated ordering).
