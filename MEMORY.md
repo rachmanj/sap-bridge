@@ -1,0 +1,51 @@
+**Purpose**: AI's persistent knowledge base for project context and learnings
+**Last Updated**: 2025-01-21
+
+## Memory Maintenance Guidelines
+
+### Structure Standards
+
+- Entry Format: ### [ID] [Title (YYYY-MM-DD)] ✅ STATUS
+- Required Fields: Date, Challenge/Decision, Solution, Key Learning
+- Length Limit: 3-6 lines per entry (excluding sub-bullets)
+- Status Indicators: ✅ COMPLETE, ⚠️ PARTIAL, ❌ BLOCKED
+
+### Content Guidelines
+
+- Focus: Architecture decisions, critical bugs, security fixes, major technical challenges
+- Exclude: Routine features, minor bug fixes, documentation updates
+- Learning: Each entry must include actionable learning or decision rationale
+- Redundancy: Remove duplicate information, consolidate similar issues
+
+### File Management
+
+- Archive Trigger: When file exceeds 500 lines or 6 months old
+- Archive Format: `memory-YYYY-MM.md` (e.g., `memory-2025-01.md`)
+- New File: Start fresh with current date and carry forward only active decisions
+
+---
+
+## Project Memory Entries
+
+### [0001] RBAC & AdminLTE Foundation (2025-11-13) ✅ COMPLETE
+- **Challenge**: Project needed secure authentication with role-permission controls while enforcing offline-capable AdminLTE styling.
+- **Solution**: Integrated Spatie Laravel-Permission, added username/email login flow, seeded default roles/users, and wired layouts/scripts to local AdminLTE assets (SweetAlert2, Toastr, DataTables).
+- **Key Learning**: Centralising middleware configuration in `bootstrap/app.php` is mandatory in Laravel 12 for auth/session features; bundling AdminLTE locally avoids CDN latency and satisfies air-gapped deployment requirements.
+
+### [0002] Accounting Module Implementation (2025-01-21) ✅ COMPLETE
+- **Challenge**: Needed comprehensive accounting system with Chart of Accounts management, Journal Entry import, financial reporting (Balance Sheet, P&L), account statements, and multi-dimensional dashboard analytics.
+- **Solution**: Created hierarchical accounts table with parent-child relationships, journal_entries/journal_entry_lines tables with multi-dimensional attributes (project, department, unit). Implemented Laravel Excel imports for CoA and journal entries. Built service layer (FinancialStatementService, AccountStatementService, AccountingDashboardService) for all calculations. Added Chart.js visualizations to dashboard with filtering support.
+- **Key Learning**: Service layer pattern essential for financial calculations - provides testability and reusability. Chart.js v2.9.4 (bundled with AdminLTE) sufficient for visualization needs without additional dependencies. Hierarchical account structure requires recursive queries for financial statement organization. Duplicate detection critical for journal entry imports - use tx_num as unique identifier.
+- **Files**: `app/Services/Accounting*.php`, `app/Models/Account.php`, `app/Models/JournalEntry*.php`, `database/migrations/*_create_accounts*.php`, `resources/views/accounting/**/*.blade.php`
+
+### [0003] Account Statement External API (2025-11-16) ✅ COMPLETE
+- **Challenge**: Needed a simple, secure way for external systems to retrieve detailed account statements (including running balances) without tying into user sessions or RBAC.
+- **Solution**: Introduced an API-key protected endpoint `GET /api/account-statements` guarded by `ApiKeyMiddleware` using `SAP_BRIDGE_API_KEY` and `x-sap-bridge-api-key` header. Endpoint resolves accounts by `accounts.code`, delegates to `AccountStatementService`, and enforces a maximum 6-month reporting window.
+- **Key Learning**: For limited-scope integrations, a shared API key is sufficient and easier to operate than full OAuth/RBAC-based APIs, as long as the key is managed securely. Keeping the API response identical to the internal service output reduces duplication and keeps accounting logic in one place.
+- **Files**: `routes/api.php`, `app/Http/Controllers/Api/Accounting/AccountStatementApiController.php`, `app/Http/Middleware/ApiKeyMiddleware.php`, `docs/api-account-statements.md`
+
+### [0004] SAP SQL Journal Sync (2025-11-17) ✅ COMPLETE
+- **Challenge**: Excel-only journal imports were slow, error-prone, and lacked rollback, while SAP stakeholders supplied a vetted `je_daily.sql` query and SQL Server credentials.
+- **Solution**: Added `sap_sql` connection, built `SapJournalSyncService` to execute `je_daily.sql`, surface preview summaries (line/tx counts, duplicates, totals), cache payloads, and created `SapSyncController` + AdminLTE UI with date presets, confirmation options, and batch rollback.
+- **Key Learning**: Reusing `JournalEntryImportService` for both Excel and SQL paths keeps validation/dedup logic centralized; caching preview payloads avoids re-querying SAP while still enforcing deliberate confirmation before persistence.
+- **Files**: `config/database.php`, `app/Services/SapJournalSyncService.php`, `app/Http/Controllers/Accounting/SapSyncController.php`, `resources/views/accounting/journal-entries/sap-sync.blade.php`, `database/migrations/2025_11_17_100000_add_sap_sync_permission.php`
