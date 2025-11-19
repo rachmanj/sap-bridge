@@ -165,15 +165,32 @@ SQL;
         $preparedRows = $rows->map(fn ($row) => $this->mapRowToArray($row));
         $token = (string) Str::uuid();
 
-        Cache::put(
-            $this->cacheKey($token),
-            [
-                'rows' => $preparedRows->all(),
-                'summary' => $summary,
-                'cached_at' => now()->toIso8601String(),
-            ],
-            now()->addMinutes(self::PREVIEW_TTL_MINUTES)
-        );
+        $cacheData = [
+            'rows' => $preparedRows->all(),
+            'summary' => $summary,
+            'cached_at' => now()->toIso8601String(),
+        ];
+
+        $cacheKey = $this->cacheKey($token);
+        $estimatedSize = strlen(serialize($cacheData));
+        
+        // Use file cache for large datasets (> 1MB) to avoid MySQL max_allowed_packet issues
+        // File cache can handle much larger values than database cache
+        $cacheStore = ($estimatedSize > 1024 * 1024 || $rows->count() > 1000) ? 'file' : null;
+
+        if ($cacheStore) {
+            Cache::store('file')->put(
+                $cacheKey,
+                $cacheData,
+                now()->addMinutes(self::PREVIEW_TTL_MINUTES)
+            );
+        } else {
+            Cache::put(
+                $cacheKey,
+                $cacheData,
+                now()->addMinutes(self::PREVIEW_TTL_MINUTES)
+            );
+        }
 
         return [
             'token' => $token,
@@ -184,12 +201,26 @@ SQL;
 
     public function retrievePreview(string $token): ?array
     {
-        return Cache::get($this->cacheKey($token));
+        $cacheKey = $this->cacheKey($token);
+        
+        // Try default cache first (database)
+        $cached = Cache::get($cacheKey);
+        
+        // If not found, try file cache (for large datasets)
+        if ($cached === null) {
+            $cached = Cache::store('file')->get($cacheKey);
+        }
+        
+        return $cached;
     }
 
     public function flushPreview(string $token): void
     {
-        Cache::forget($this->cacheKey($token));
+        $cacheKey = $this->cacheKey($token);
+        
+        // Clear from both default cache and file cache
+        Cache::forget($cacheKey);
+        Cache::store('file')->forget($cacheKey);
     }
 
     public function buildImportPayload(array $rows): Collection

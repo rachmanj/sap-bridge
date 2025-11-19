@@ -1,5 +1,5 @@
 **Purpose**: AI's persistent knowledge base for project context and learnings
-**Last Updated**: 2025-11-18
+**Last Updated**: 2025-11-19
 
 ## Memory Maintenance Guidelines
 
@@ -63,7 +63,13 @@
 - **Files**: `app/Services/JournalEntryImportService.php`
 
 ### [0007] Excel Journal Import Header Handling (2025-11-18) ✅ COMPLETE
-- **Challenge**: Excel-based journal imports silently discarded the first data row (causing “unbalanced entry” errors) because the importer skipped the header row, so the first transaction line was treated as metadata.
+- **Challenge**: Excel-based journal imports silently discarded the first data row (causing "unbalanced entry" errors) because the importer skipped the header row, so the first transaction line was treated as metadata.
 - **Solution**: Adjusted `JournalEntriesImport` to start at row 1, ensuring the real header row is passed to `JournalEntryImportService` and no transaction lines are dropped; retested `tests/je_daily07112025.xlsx` successfully importing 2,417 entries (Batch #3).
 - **Key Learning**: When downstream services expect the header row, the Excel importer must include it; otherwise the first data record is lost and validation falsely fails.
 - **Files**: `app/Imports/JournalEntriesImport.php`
+
+### [0008] SAP Sync Preview Cache Size Fix (2025-11-19) ✅ COMPLETE
+- **Challenge**: Production SAP sync previews with 4000+ rows failed with "MySQL server has gone away" when caching large datasets (exceeded `max_allowed_packet` limit) via database cache driver.
+- **Solution**: Modified `SapJournalSyncService::cachePreview()` to automatically use file-based cache for datasets > 1MB or > 1000 rows, with `retrievePreview()` and `flushPreview()` checking both stores for backward compatibility.
+- **Key Learning**: Database cache has strict size limits; file cache can handle much larger serialized payloads. Hybrid approach (size-based store selection) maintains performance for small previews while supporting large datasets without MySQL configuration changes.
+- **Files**: `app/Services/SapJournalSyncService.php`
