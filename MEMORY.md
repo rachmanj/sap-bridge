@@ -73,3 +73,9 @@
 - **Solution**: Modified `SapJournalSyncService::cachePreview()` to automatically use file-based cache for datasets > 1MB or > 1000 rows, with `retrievePreview()` and `flushPreview()` checking both stores for backward compatibility.
 - **Key Learning**: Database cache has strict size limits; file cache can handle much larger serialized payloads. Hybrid approach (size-based store selection) maintains performance for small previews while supporting large datasets without MySQL configuration changes.
 - **Files**: `app/Services/SapJournalSyncService.php`
+
+### [0009] Multi-App Session Conflicts Analysis (2025-11-18) ✅ COMPLETE
+- **Challenge**: When deployed to XAMPP production server alongside other Laravel apps, all apps became unstable - users frequently logged out accidentally. Other apps were stable before this app deployment.
+- **Solution**: Comprehensive analysis identified critical conflicts: shared `sessions` table (default name), shared `cache`/`jobs` tables, cookie name conflicts (based on `APP_NAME`), cookie path set to `/`, and resource-intensive sync operations. Created isolation checklist requiring unique table names (`SESSION_TABLE`, `DB_CACHE_TABLE`, `DB_QUEUE_TABLE`), unique cookie names, app-specific cookie paths, and separate databases ideally.
+- **Key Learning**: Multiple Laravel apps sharing the same database MUST use unique table names and cookie names to prevent cross-app session deletion, cache conflicts, and cookie interference. Session garbage collection (lottery) from one app can delete sessions from other apps if they share the same table. Always isolate production apps via unique identifiers or separate databases.
+- **Files**: `docs/PRODUCTION-MULTI-APP-ISSUE-ANALYSIS.md`, `config/session.php`, `config/cache.php`, `config/queue.php`
