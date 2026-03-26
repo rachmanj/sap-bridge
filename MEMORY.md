@@ -1,5 +1,5 @@
 **Purpose**: AI's persistent knowledge base for project context and learnings
-**Last Updated**: 2025-11-19
+**Last Updated**: 2026-03-26
 
 ## Memory Maintenance Guidelines
 
@@ -79,3 +79,15 @@
 - **Solution**: Comprehensive analysis identified critical conflicts: shared `sessions` table (default name), shared `cache`/`jobs` tables, cookie name conflicts (based on `APP_NAME`), cookie path set to `/`, and resource-intensive sync operations. Created isolation checklist requiring unique table names (`SESSION_TABLE`, `DB_CACHE_TABLE`, `DB_QUEUE_TABLE`), unique cookie names, app-specific cookie paths, and separate databases ideally.
 - **Key Learning**: Multiple Laravel apps sharing the same database MUST use unique table names and cookie names to prevent cross-app session deletion, cache conflicts, and cookie interference. Session garbage collection (lottery) from one app can delete sessions from other apps if they share the same table. Always isolate production apps via unique identifiers or separate databases.
 - **Files**: `docs/PRODUCTION-MULTI-APP-ISSUE-ANALYSIS.md`, `config/session.php`, `config/cache.php`, `config/queue.php`
+
+### [0010] Opening Balance Setup Strategy (2025-01-21) ✅ COMPLETE
+- **Challenge**: Needed to establish beginning balances for all accounts as of January 1, 2025, while maintaining system integrity and auditability without modifying existing balance calculation logic.
+- **Solution**: Implemented standard accounting practice of creating an Opening Balance Journal Entry with `posting_date = 2024-12-31`. Created `OpeningBalanceService` for programmatic creation/validation, artisan command `accounting:create-opening-balance` for CLI setup, and comprehensive documentation. System automatically includes opening balances in all reports since balance calculations filter by `posting_date`.
+- **Key Learning**: Opening balance journal entries are superior to storing balances in account tables because they maintain audit trail, require no code changes to existing services, and follow standard accounting practices. Service automatically handles account type logic (ASSET/EXPENSE = debit normal, LIABILITY/EQUITY/REVENUE = credit normal) when converting amounts to debit/credit columns.
+- **Files**: `app/Services/OpeningBalanceService.php`, `app/Console/Commands/CreateOpeningBalance.php`, `docs/opening-balance-setup.md`, `docs/examples/opening-balance-example.json`
+
+### [0011] SAP Journal Sync CLI (Scheduled) (2026-03-26) ✅ COMPLETE
+- **Challenge**: Needed the same SAP → MySQL journal import as the UI without manual preview/confirm, for hourly/daily Windows Task Scheduler runs.
+- **Solution**: Added `php artisan sap:journal-sync` (`SapJournalSyncCommand`) using `resolveDateRange()` + `rowsToImportCollection()` on `SapJournalSyncService`, then `JournalEntryImportService` with required `--user=` for `created_by`. Exit `0` on success (including all duplicates skipped); `1` on failure.
+- **Key Learning**: Sharing date resolution and row normalisation in the service keeps web and CLI behaviour aligned; CLI bypasses preview cache by design. Recommended ops pattern: hourly `--range=today` plus daily `--range=yesterday` with skip-duplicates to catch late-posted prior-day `CreateDate` rows.
+- **Files**: `app/Console/Commands/SapJournalSyncCommand.php`, `app/Services/SapJournalSyncService.php`, `app/Http/Controllers/Accounting/SapSyncController.php`

@@ -35,6 +35,41 @@ class SapJournalSyncService
         'user_name',
     ];
 
+    /**
+     * @return array{0: Carbon, 1: Carbon, 2: string}
+     */
+    public function resolveDateRange(string $range, ?string $customStart, ?string $customEnd): array
+    {
+        $tz = config('app.timezone', 'Asia/Singapore');
+        $now = now()->setTimezone($tz);
+
+        return match ($range) {
+            'today' => [$now->copy()->startOfDay(), $now->copy()->endOfDay(), 'Today'],
+            'yesterday' => [
+                $now->copy()->subDay()->startOfDay(),
+                $now->copy()->subDay()->endOfDay(),
+                'Yesterday',
+            ],
+            'custom' => [
+                Carbon::parse($customStart)->startOfDay(),
+                Carbon::parse($customEnd)->endOfDay(),
+                'Custom',
+            ],
+            default => [$now->copy()->startOfDay(), $now->copy()->endOfDay(), 'Today'],
+        };
+    }
+
+    public function rowsToImportCollection(Collection $rows): Collection
+    {
+        $mapped = $rows->map(function ($row) {
+            $row = is_array($row) ? $row : (array) $row;
+
+            return $this->mapRowToArray($row);
+        });
+
+        return $this->buildImportPayload($mapped->values()->all());
+    }
+
     public function fetch(Carbon $startDate, Carbon $endDate): Collection
     {
         $connection = config('database.connections.sap_sql');

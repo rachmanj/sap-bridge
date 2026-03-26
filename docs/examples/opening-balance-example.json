@@ -1,0 +1,33 @@
+[
+    {
+        "account_code": "1010",
+        "amount": 100000.00,
+        "description": "Opening Balance - Cash"
+    },
+    {
+        "account_code": "1020",
+        "amount": 50000.00,
+        "description": "Opening Balance - Accounts Receivable"
+    },
+    {
+        "account_code": "1030",
+        "amount": 75000.00,
+        "description": "Opening Balance - Inventory"
+    },
+    {
+        "account_code": "2010",
+        "amount": -30000.00,
+        "description": "Opening Balance - Accounts Payable"
+    },
+    {
+        "account_code": "2020",
+        "amount": -100000.00,
+        "description": "Opening Balance - Long-term Debt"
+    },
+    {
+        "account_code": "3010",
+        "amount": -95000.00,
+        "description": "Opening Balance - Retained Earnings"
+    }
+]
+

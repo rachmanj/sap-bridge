@@ -240,24 +240,33 @@ flowchart TD
 - Chart of Accounts: Hierarchical import with automatic parent creation
 - Journal Entries: Transaction grouping with balance validation
 - SAP Journal Sync: Direct SQL pull via `sap_sql` connection running `database/je_daily.sql`, preview + confirmation workflow with deduplication and batch rollback
+- SAP Journal Sync (CLI): `php artisan sap:journal-sync` runs the same fetch → `JournalEntryImportService` pipeline without preview cache; intended for scheduled jobs (e.g. hourly `--range=today`, daily `--range=yesterday` via Windows Task Scheduler). Requires `--user=` (local user id for `created_by`). Exit `0` on success including zero new imports; `1` on real failures.
 - Duplicate detection: Skips entries when `tx_num` already exists
 - Error handling: Comprehensive validation with detailed error reporting
 
 ### SAP SQL Direct Access
 - Dedicated `sap_sql` connection (SQL Server driver) configured via `.env` (`SAP_SQL_HOST`, `SAP_SQL_DATABASE`, etc.) reusing fallback SAP credentials when specific values are absent.
-- `SapJournalSyncService` executes the canonical `je_daily.sql` query with parameterised `:start_date` / `:end_date` bindings, guaranteeing parity with SAP’s JE reports.
-- Sync workflow caches previews for 30 minutes (`sap_sync_preview_*` keys) to avoid re-querying SQL unnecessarily before confirmation.
-- Permission-gated UI (`sap-sync`) renders under Accounting → Import → SAP-Sync menu entry and requires AdminLTE form interaction for fetch + confirmation.
-- Each confirmed sync writes through `JournalEntryImportService`, ensuring batching, validation, account auto-creation, and consistency with Excel imports.
+- `SapJournalSyncService` executes the canonical `je_daily.sql` query with parameterised `:start_date` / `:end_date` bindings, guaranteeing parity with SAP’s JE reports. Shared helpers: `resolveDateRange()` (today/yesterday/custom, app timezone) and `rowsToImportCollection()` (normalised rows → same header layout as Excel import).
+- **Web** sync workflow caches previews for 30 minutes (`sap_sync_preview_*` keys) to avoid re-querying SQL unnecessarily before confirmation.
+- **CLI** sync (`SapJournalSyncCommand`) skips preview cache: fetch → summarise (logging) → `rowsToImportCollection` → import in one process.
+- Permission-gated UI (`sap-sync`) renders under Accounting → Import → SAP-Sync menu entry and requires AdminLTE form interaction for fetch + confirmation. CLI is not HTTP-gated; server operators control access via OS permissions on `php` / Task Scheduler.
+- Each confirmed sync (web or CLI) writes through `JournalEntryImportService`, ensuring batching, validation, account auto-creation, and consistency with Excel imports.
 
 ```mermaid
 flowchart TD
-    A[User selects date range] --> B[SapSyncController@preview]
-    B --> C[SapJournalSyncService::fetch (sap_sql)]
-    C --> D[Summarize + cache preview]
-    D --> E[User reviews summary/table]
-    E --> F[Confirm import request]
+    subgraph WebUI [Web UI]
+        A[User selects date range] --> B[SapSyncController@preview]
+        B --> C[SapJournalSyncService::fetch (sap_sql)]
+        C --> D[Summarize + cache preview]
+        D --> E[User reviews summary/table]
+        E --> F[Confirm import request]
+    end
+    subgraph CLI [Artisan CLI]
+        L[Task Scheduler / cron] --> M[sap:journal-sync]
+        M --> C
+    end
     F --> G[JournalEntryImportService]
+    M --> G
     G --> H[Journal Entries + Lines stored with batch #]
     H --> I[Rollback UI (optional)]
 ```

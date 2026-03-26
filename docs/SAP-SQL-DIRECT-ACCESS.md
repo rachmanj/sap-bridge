@@ -2,6 +2,8 @@
 
 ## Date: 2025-11-13
 
+**Last updated**: 2026-03-26 (SAP journal sync CLI / Task Scheduler documentation)
+
 ## Overview
 
 To overcome OData limitations (field name mismatches, UDFs not exposed, complex joins), we've implemented direct SQL Server access to execute the exact SQL query from `list_ITO.sql`.
@@ -66,6 +68,23 @@ The `SyncSapItoDocumentsJob` now tries methods in this order:
 - `SapJournalSyncService` executes `database/je_daily.sql` over the same `sap_sql` connection, normalises the payload, and caches preview data for confirmation.
 - `SapSyncController` + `resources/views/accounting/journal-entries/sap-sync.blade.php` provide the AdminLTE UI under Accounting → Import → SAP-Sync, with date presets, preview summary, confirmation options, and batch rollback.
 
+### SAP Journal Sync CLI (scheduled runs)
+
+For unattended imports (e.g. Windows Task Scheduler), use the same pipeline without preview cache:
+
+```bash
+php artisan sap:journal-sync --user=1 --range=today -n
+php artisan sap:journal-sync --user=1 --range=yesterday -n
+```
+
+- **`--user=`** (required): local user id for `created_by` on imported journal entries (use a dedicated “SAP Sync” user in production).
+- **`--range=`**: `today` (default), `yesterday`, or `custom` (requires `--start=` and `--end=` as `Y-m-d`).
+- **`--no-skip-duplicates`**: import even when `tx_num` exists (default: skip duplicates, same as UI).
+- **`--no-reject-unbalanced`**: allow unbalanced entries with warnings (default: reject, same as UI).
+- Exit **`0`** when the run finishes successfully (including zero new rows / all skipped); **`1`** on fetch or import failure.
+
+Recommended pattern: **hourly** `--range=today` plus **once daily** `--range=yesterday` so late-posted prior-day SAP rows (same `CreateDate`) are picked up; duplicates are skipped automatically.
+
 ## Benefits
 
 ✅ **100% Accuracy**: Matches SQL Query 5 results exactly  
@@ -108,7 +127,8 @@ php artisan sap:test-sync 2025-11-01 2025-11-12 --sync
 
 - `config/database.php` - Database connection configuration
 - `app/Services/SapService.php` - `executeItoSqlQuery()` method
-- `app/Services/SapJournalSyncService.php` - Executes `je_daily.sql` for journal entry sync previews
+- `app/Services/SapJournalSyncService.php` - Executes `je_daily.sql` for journal entry sync (web preview + CLI import)
+- `app/Console/Commands/SapJournalSyncCommand.php` - `sap:journal-sync` for scheduled/Task Scheduler runs
 - `app/Jobs/SyncSapItoDocumentsJob.php` - Updated to use SQL first
 - `app/Http/Controllers/Accounting/SapSyncController.php`
 - `resources/views/accounting/journal-entries/sap-sync.blade.php`

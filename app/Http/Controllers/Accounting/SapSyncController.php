@@ -9,7 +9,6 @@ use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
 use App\Services\JournalEntryImportService;
 use App\Services\SapJournalSyncService;
-use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,7 +31,7 @@ class SapSyncController extends Controller
 
     public function preview(SapSyncPreviewRequest $request): View|RedirectResponse
     {
-        [$startDate, $endDate, $label] = $this->resolveDateRange(
+        [$startDate, $endDate, $label] = $this->sapService->resolveDateRange(
             $request->string('date_range'),
             $request->input('custom_start_date'),
             $request->input('custom_end_date')
@@ -152,27 +151,6 @@ class SapSyncController extends Controller
         return redirect()
             ->route('accounting.sap-sync.index')
             ->with('success', "Batch #{$batchNumber} has been rolled back successfully.");
-    }
-
-    protected function resolveDateRange(string $range, ?string $customStart, ?string $customEnd): array
-    {
-        $tz = config('app.timezone', 'Asia/Singapore');
-        $now = now()->setTimezone($tz);
-
-        return match ($range) {
-            'today' => [$now->copy()->startOfDay(), $now->copy()->endOfDay(), 'Today'],
-            'yesterday' => [
-                $now->copy()->subDay()->startOfDay(),
-                $now->copy()->subDay()->endOfDay(),
-                'Yesterday',
-            ],
-            'custom' => [
-                Carbon::parse($customStart)->startOfDay(),
-                Carbon::parse($customEnd)->endOfDay(),
-                'Custom',
-            ],
-            default => [$now->copy()->startOfDay(), $now->copy()->endOfDay(), 'Today'],
-        };
     }
 
     protected function renderView(array $data = []): View

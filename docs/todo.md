@@ -2,7 +2,7 @@ Keep your task management simple and focused on what you're actually working on:
 
 ```markdown
 **Purpose**: Track current work and immediate priorities
-**Last Updated**: 2025-11-18
+**Last Updated**: 2026-03-26
 
 ## Task Management Guidelines
 
@@ -43,7 +43,7 @@ Include relevant context in brackets to help with future AI-assisted coding:
 
 ## Working On Now
 
-- `[WIP] P0: Implement SAP direct journal sync with confirmation + rollback [app/Http/Controllers/Accounting/SapSyncController.php, app/Services/SapJournalSyncService.php, resources/views/accounting/journal-entries/sap-sync.blade.php]`
+- _None — SAP sync UI + CLI documented._
 
 ## Up Next (This Week)
 
@@ -55,6 +55,11 @@ Include relevant context in brackets to help with future AI-assisted coding:
 - _None at the moment – SAP connectivity unlocked via direct SQL access._
 
 ## Recently Completed
+
+- `[done] P1: SAP journal sync Artisan command for Task Scheduler [app/Console/Commands/SapJournalSyncCommand.php, app/Services/SapJournalSyncService.php, app/Http/Controllers/Accounting/SapSyncController.php] (completed: 2026-03-26)`
+  - `php artisan sap:journal-sync` — `--range=today|yesterday|custom`, required `--user=`, same import options as UI via `--no-skip-duplicates` / `--no-reject-unbalanced`
+  - Shared `resolveDateRange()` and `rowsToImportCollection()` on `SapJournalSyncService`; controller uses service for dates
+  - Documented in `docs/architecture.md`, `docs/decisions.md`, `docs/SAP-SQL-DIRECT-ACCESS.md`, `MEMORY.md`
 
 - `[done] P0: Prevent SAP sync from inserting zero-value journal lines [app/Services/JournalEntryImportService.php, app/Http/Controllers/Accounting/SapSyncController.php] (completed: 2025-11-18)`
   - Added guard to log + skip SAP rows where both debit and credit equal zero

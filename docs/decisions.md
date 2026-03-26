@@ -200,6 +200,28 @@ Decision: Direct SAP SQL Journal Sync with Preview & Batch Rollback - 2025-11-17
 
 ---
 
+Decision: SAP Journal Sync Artisan Command (Scheduled Runs) - 2026-03-26
+
+**Context**: Operations needed unattended sync (hourly “today” plus daily “yesterday” overlap) without manual UI confirmation, using Windows Task Scheduler. The web flow relies on preview cache tokens and browser confirmation.
+
+**Options Considered**:
+
+1. **Drive the browser or internal HTTP calls to preview/confirm**  
+   - ❌ Fragile, needs session/auth, harder to monitor; overkill for server-side jobs.
+
+2. **Dedicated Artisan command reusing `SapJournalSyncService` + `JournalEntryImportService`**  
+   - ✅ Same SQL and import rules as UI; no preview cache; explicit `--user=` for attribution; exit codes for Task Scheduler.
+
+**Decision**: Ship `php artisan sap:journal-sync` with `--range=today|yesterday|custom`, `--start`/`--end` for custom, required `--user=`, and the same skip-duplicate / reject-unbalanced semantics as the UI (`--no-skip-duplicates`, `--no-reject-unbalanced`). Refactor date resolution and row mapping into `SapJournalSyncService` so the controller and command stay aligned.
+
+**Rationale**: One import path reduces drift; CLI fits scheduler automation; exit `0` when the run completes successfully (including zero new imports); exit `1` on fetch/import failures.
+
+**Implementation**: `app/Console/Commands/SapJournalSyncCommand.php`; `SapJournalSyncService::resolveDateRange()`, `rowsToImportCollection()`; `SapSyncController` delegates date resolution to the service.
+
+**Review Date**: 2027-03-26 (revisit if SAP adds webhooks or queue-based incremental sync).
+
+---
+
 Decision: Normalise Journal Entry Migration Ordering - 2025-11-18
 
 **Context**: Fresh installations failed during `2025_11_14_014030_add_user_name_to_journal_entries_table` because the base table no longer existed—the original create migration had been removed and later reintroduced with a newer timestamp than the alter migrations, causing `SQLSTATE[42S02]`.
